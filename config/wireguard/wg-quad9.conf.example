@@ -1,0 +1,21 @@
+# ============================================================
+# WireGuard – tunnel DNS de l'hôte AdGuard vers le VPS
+# Destination : /etc/wireguard/wg-quad9.conf sur l'hôte de la stack
+#               (chmod 600, ne jamais commiter la version réelle)
+# Guide       : docs/QUAD9-VIA-VPS.md (étape 2)
+#
+# Démarrage : sudo systemctl enable --now wg-quick@wg-quad9
+# ============================================================
+
+[Interface]
+PrivateKey = <contenu de /etc/wireguard/host1.key>
+Address = 10.200.0.2/32
+# Pas de ligne "DNS =" : le DNS système de l'hôte ne doit pas changer.
+
+[Peer]
+# VPS (clé publique : sudo wg show wg0 public-key sur le VPS)
+PublicKey = <clé publique du VPS>
+Endpoint = <IP publique du VPS>:51820
+# Seul le trafic vers Unbound passe par le tunnel.
+AllowedIPs = 10.200.0.1/32
+PersistentKeepalive = 25

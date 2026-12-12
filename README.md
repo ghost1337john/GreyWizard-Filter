@@ -52,6 +52,25 @@ Ensemble, ils forment la **Communauté du Filtre**, protégeant votre lab des fo
 
 ---
 
+## Serveur DNS amont : Quad9 via un VPS (optionnel)
+
+Depuis le 24 novembre 2026, Quad9 (`9.9.9.9`) ne répond plus aux adresses IP françaises. Pour continuer à l'utiliser comme serveur amont d'AdGuard Home, la stack peut faire sortir ses requêtes DNS par un VPS situé hors de France :
+
+```
+Appareils ──► AdGuard Home ══ WireGuard ══► Unbound (VPS) ── DNS-over-TLS ──► Quad9
+                   └ ─ ─ si le tunnel tombe ─ ─► DNS4EU (repli)
+```
+
+- AdGuard Home continue de filtrer le réseau local ; seules les requêtes non bloquées partent vers le VPS.
+- Seul le trafic vers Unbound passe par le tunnel : le reste du trafic de l'hôte sort normalement.
+- Aucun réglage ne change sur les clients, le routeur ou le DHCP.
+
+Guide complet : [docs/QUAD9-VIA-VPS.md](docs/QUAD9-VIA-VPS.md). Modèles de configuration : [config/vps/](config/vps/) et [config/wireguard/](config/wireguard/).
+
+Pour forcer aussi un réseau Wi-Fi placé en DMZ derrière OPNsense à passer par AdGuard Home : [docs/WIFI-DMZ-OPNSENSE.md](docs/WIFI-DMZ-OPNSENSE.md).
+
+---
+
 ## Exemple d'infrastructure (personnalisable)
 
 | Hostname                | IP              | Rôle                        |
@@ -90,7 +109,7 @@ htpasswd -nB admin
 # 6. Installer la stack (premier lancement)
 sudo bash ./install.sh
 
-# 7. Lors du premier lancement, ouvrez votre navigateur sur http://<IP>:<PORT> (ex : http://192.168.1.3:8080)
+# 7. Lors du premier lancement, ouvrez votre navigateur sur http://<IP>:<PORT> (ex : http://192.168.10.10:8080)
 #    et terminez l'assistant d'installation web AdGuard Home (choix du mot de passe admin, etc.).
 #    Laissez le script attendre ou relancez ./install.sh après l'installation web.
 ```
@@ -224,7 +243,14 @@ lab-example/
 │   │       └── routers.yml      ← Routes vers media et gw
 │   ├── dnsmasq/
 │   │   └── lab.conf         ← Config dnsmasq étendue (PTR, domaine local)
-│   └── hosts                ← Template /etc/hosts pour les machines du lab
+│   ├── hosts                ← Template /etc/hosts pour les machines du lab
+│   ├── vps/                 ← Modèles côté VPS (Unbound, peer WireGuard)
+│   ├── wireguard/           ← Modèle du tunnel wg-quad9 de l'hôte
+│   └── ufw/                 ← Modèle de chaîne DOCKER-USER (DMZ)
+├── docs/
+│   ├── GUIDES-CONF.md       ← Guides de configuration des services
+│   ├── QUAD9-VIA-VPS.md     ← Quad9 en amont via un VPS hors de France
+│   └── WIFI-DMZ-OPNSENSE.md ← Forcer le DNS d'un Wi-Fi en DMZ vers AdGuard
 ├── network/
 │   └── topology.md          ← Schéma réseau et flux de trafic
 └── scripts/
@@ -281,14 +307,14 @@ lab-example/
 Ajoutez dans `/etc/resolv.conf` (Linux) ou les paramètres réseau :
 
 ```
-nameserver 192.168.1.3
+nameserver 192.168.10.10
 ```
 
 Ou utilisez le fichier [config/hosts](config/hosts) sur les machines sans DNS AdGuard Home.
 
-### Option B — DHCP de gandalf
+### Option B — DHCP de la passerelle
 
-Configurez gandalf (192.168.1.254) pour distribuer `192.168.1.3` comme DNS via DHCP.
+Configurez le DHCP de votre passerelle (ex : `192.168.10.1`) pour distribuer `192.168.10.10` comme DNS.
 
 ---
 
@@ -430,6 +456,9 @@ Si vous avez besoin d'aide pour adapter ou déployer la stack dans votre environ
 - [Squid configuration reference](https://www.squid-cache.org/Doc/config/)
 - [Traefik v3 documentation](https://doc.traefik.io/traefik/)
 - [mkcert](https://github.com/FiloSottile/mkcert)
+- [WireGuard quick start](https://www.wireguard.com/quickstart/)
+- [Unbound documentation](https://unbound.docs.nlnetlabs.nl/)
+- [Quad9](https://quad9.net/)
 
 ## Projet adaptable à tout environnement LAN
 

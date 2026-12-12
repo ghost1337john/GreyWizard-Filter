@@ -15,3 +15,7 @@ config/adguardhome/work/sessions.db
 
 # Common local artifacts
 *.log
+# WireGuard keys and real configs (only *.example files are tracked)
+*.key
+*.pub
+wg*.conf

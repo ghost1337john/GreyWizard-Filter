@@ -1,0 +1,24 @@
+# ============================================================
+# Unbound – relais DNS vers Quad9 (DNS-over-TLS)
+# Destination : VPS, /etc/unbound/unbound.conf.d/quad9.conf
+# Guide       : docs/QUAD9-VIA-VPS.md
+#
+# 10.200.0.1    = IP du VPS dans le tunnel WireGuard (exemple)
+# 10.200.0.0/24 = réseau du tunnel (exemple)
+# N'écoute JAMAIS sur l'IP publique du VPS.
+# ============================================================
+server:
+  interface: 10.200.0.1
+  ip-freebind: yes
+  access-control: 0.0.0.0/0 refuse
+  access-control: 10.200.0.0/24 allow
+  tls-cert-bundle: /etc/ssl/certs/ca-certificates.crt
+  hide-identity: yes
+  hide-version: yes
+  prefetch: yes
+
+forward-zone:
+  name: "."
+  forward-tls-upstream: yes
+  forward-addr: 9.9.9.9@853#dns.quad9.net
+  forward-addr: 149.112.112.112@853#dns.quad9.net

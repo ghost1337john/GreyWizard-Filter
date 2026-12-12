@@ -46,6 +46,19 @@
 - Le script d’installation adapte ensuite automatiquement le port d’administration selon votre `.env`, mais ne modifie plus le mot de passe.
 - Il suffit de relancer `sudo ./install.sh` après avoir terminé l’assistant web.
 
+### 9. Quad9 ne répond plus depuis la France, que faire ?
+- Depuis le 24 novembre 2026, Quad9 ne répond plus aux adresses IP françaises.
+- Solution proposée : faire sortir les requêtes d'AdGuard Home par un VPS hors de France, via WireGuard et Unbound. Voir [docs/QUAD9-VIA-VPS.md](docs/QUAD9-VIA-VPS.md).
+- Pour vérifier : `nslookup -type=TXT on.quad9.net` depuis un PC du réseau doit répondre `yes.quad9.net`.
+
+### 10. AdGuard Home affiche DNS4EU comme serveur amont dans son journal
+- Le tunnel WireGuard vers le VPS est tombé et AdGuard est passé sur le serveur de repli.
+- Vérifiez sur l'hôte : `sudo systemctl status wg-quick@wg-quad9` puis `sudo wg show wg-quad9` (un `latest handshake` récent est attendu).
+
+### 11. Un appareil contourne AdGuard Home
+- Les navigateurs avec le DNS sécurisé activé, Android avec un « DNS privé » et les appareils au DNS codé en dur ne passent pas par AdGuard.
+- Désactivez ces réglages, ou forcez le DNS au niveau du pare-feu : voir [docs/WIFI-DMZ-OPNSENSE.md](docs/WIFI-DMZ-OPNSENSE.md) et la section « Redirection DNS via le firewall/routeur » du README.
+
 ---
 
 # Dépannage & Debug

@@ -1,0 +1,21 @@
+# ============================================================
+# UFW + Docker – chaîne DOCKER-USER
+# Destination : fin de /etc/ufw/after.rules sur l'hôte de la stack
+# Guide       : docs/WIFI-DMZ-OPNSENSE.md
+#
+# eth0            = interface LAN de l'hôte (exemple)
+# 192.168.10.0/24 = LAN (exemple)
+# 192.168.20.0/24 = DMZ Wi-Fi (exemple) : DNS uniquement
+#
+# Appliquer : sudo ufw reload
+# Vérifier  : sudo iptables -L DOCKER-USER -n -v --line-numbers
+# ============================================================
+*filter
+:DOCKER-USER - [0:0]
+-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+-A DOCKER-USER -i eth0 -s 192.168.10.0/24 -j RETURN
+-A DOCKER-USER -i eth0 -s 192.168.20.0/24 -p udp -m conntrack --ctorigdstport 53 -j RETURN
+-A DOCKER-USER -i eth0 -s 192.168.20.0/24 -p tcp -m conntrack --ctorigdstport 53 -j RETURN
+-A DOCKER-USER -i eth0 -j DROP
+-A DOCKER-USER -j RETURN
+COMMIT

@@ -24,7 +24,7 @@ http:
     #   middlewares:
     #     - auth@file
     #     - secure-headers@file
-    #   service: palantir-svc
+    #   service: media-svc
 
     # gw:
     #   rule: "Host(`gw.${DOMAIN}`)"
@@ -34,19 +34,19 @@ http:
     #   middlewares:
     #     - auth@file
     #     - secure-headers@file
-    #   service: gandalf-svc
+    #   service: gw-svc
 
   services:
 
-    # Service palantir – hub multimédia (Plex sur port 32400)
-    palantir-svc:
+    # Service media – hub multimédia (Plex sur port 32400)
+    media-svc:
       loadBalancer:
         servers:
           - url: "http://replace_with_service_ip:32400"
         passHostHeader: true
 
-    # Service gandalf – interface admin du routeur (port 80 par ex.)
-    gandalf-svc:
+    # Service gw – interface admin du routeur (port 80 par ex.)
+    gw-svc:
       loadBalancer:
         servers:
           - url: "http://replace_with_gateway_ip:80"
