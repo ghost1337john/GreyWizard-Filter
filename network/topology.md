@@ -15,7 +15,7 @@ Internet
 │  Portail d'entrée du LAN        │
 └────────────────┬────────────────┘
                  │
-                 │  LAN 192.168.1.0/24
+                 │  LAN 192.168.10.0/24 
     ┌────────────┴────────────┐
     │                         │
     ▼                         ▼
@@ -44,7 +44,7 @@ Internet
 | `media.${DOMAIN}`  | 192.168.10.20 | Hub multimédia           | Serveur multimédia du lab    |
 | `host1.${DOMAIN}`  | 192.168.10.10 | Filtrage & Reverse Proxy | Hôte Docker principal        |
 
-## Services déployés sur carcharoth
+## Services déployés sur host1
 
 | Service  | URL interne                    | Port local | Rôle                           |
 |----------|--------------------------------|------------|--------------------------------|
@@ -70,7 +70,7 @@ Internet
 ```
 Client LAN
   │
-      ├── Requête DNS ──► host1:53 (Pi-hole/AdGuard) ──► upstream DNS (9.9.9.9)
+      ├── Requête DNS ──► host1:53 (Pi-hole/AdGuard) ──► upstream DNS (Quad9 via VPS, voir docs/QUAD9-VIA-VPS.md)
       │                        │
       │                   Filtre pub + résolution locale lab.local
       │

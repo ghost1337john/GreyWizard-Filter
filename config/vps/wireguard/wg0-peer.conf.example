@@ -1,0 +1,13 @@
+# ============================================================
+# WireGuard – peer de l'hôte AdGuard, à ajouter sur le VPS
+# Destination : fin de /etc/wireguard/wg0.conf sur le VPS
+# Guide       : docs/QUAD9-VIA-VPS.md (étape 3)
+#
+# Appliquer sans couper les autres peers :
+#   sudo bash -c 'wg syncconf wg0 <(wg-quick strip wg0)'
+# ============================================================
+
+[Peer]
+# host1 – AdGuard Home (GreyWizard-Filter)
+PublicKey = <contenu de /etc/wireguard/host1.pub>
+AllowedIPs = 10.200.0.2/32

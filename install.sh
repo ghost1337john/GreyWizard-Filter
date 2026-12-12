@@ -39,7 +39,7 @@ log_error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 # ── Bannière ─────────────────────────────────────────────────
 print_banner() {
   DOMAIN="${DOMAIN:-lab.local}"
-  SERVER_IP="${SERVER_IP:-192.168.1.3}"
+  SERVER_IP="${SERVER_IP:-192.168.10.10}"
   HOSTNAME="${HOSTNAME:-host1}"
   echo "  GreyWizard-Filter – AdGuard Home + Squid + Traefik"
   echo "  Hôte : $HOSTNAME.$DOMAIN ($SERVER_IP)"
@@ -190,7 +190,7 @@ start_stack() {
 print_summary() {
   echo ""
   DOMAIN="${DOMAIN:-lab.local}"
-  SERVER_IP="${SERVER_IP:-192.168.1.3}"
+  SERVER_IP="${SERVER_IP:-192.168.10.10}"
   echo -e "${CYAN}${BOLD}  ── Services disponibles ──────────────────────────────────${NC}"
   echo -e "  ${GREEN}Traefik dashboard${NC}  →  https://traefik.${DOMAIN}"
   echo -e "  ${GREEN}AdGuard Home${NC}       →  https://adguard.${DOMAIN}  (ou http://$SERVER_IP:$ADGUARD_PORT)"
