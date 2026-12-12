@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # ============================================================
-# Script interactif de génération du fichier .env pour un lab générique
+# GreyWizard-Filter – Génération interactive du fichier .env
+#
 # Usage : ./scripts/generate-env.sh
+#
+# Crée (ou recrée) le fichier .env à la racine du projet.
+# Un .env existant est sauvegardé en .env.bak avant d'être remplacé.
 # ============================================================
 
 set -euo pipefail
@@ -12,103 +16,101 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-echo -e "${BLUE}Génération interactive du fichier .env pour votre lab${NC}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="${ROOT_DIR}/.env"
 
-DNS_ENGINE="adguardhome"
+# Ports déjà utilisés par la stack : interdits pour l'interface AdGuard
+RESERVED_PORTS=(53 80 443 3000 3128 8080)
 
-read -rp "Fuseau horaire (ex: Europe/Paris) [Europe/Paris] : " TZ
-TZ=${TZ:-Europe/Paris}
+is_valid_ip() {
+  [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
+}
 
-read -rp "Domaine DNS interne (ex: lab.local, maison) [lab.local] : " DOMAIN
-DOMAIN=${DOMAIN:-lab.local}
+is_reserved_port() {
+  local p
+  for p in "${RESERVED_PORTS[@]}"; do
+    [[ "$1" == "$p" ]] && return 0
+  done
+  return 1
+}
 
-# Affichage plus clair pour l'IP du serveur principal
-read -rp "IP du serveur principal (ex: host1.$DOMAIN) [192.168.10.10] : " SERVER_IP
-SERVER_IP=${SERVER_IP:-192.168.10.10}
+echo -e "${BLUE}Génération interactive du fichier .env${NC}"
+echo "Les valeurs entre crochets sont proposées par défaut (Entrée pour les garder)."
+echo ""
 
-# # Saisie interactive du nombre de machines et de leurs infos
-# echo "Combien de machines souhaitez-vous déclarer (ex : 3) ?"
-# read -rp "Nombre de machines : " NB_MACHINES
+read -rp "Fuseau horaire [Europe/Paris] : " TZ_VALUE
+TZ_VALUE=${TZ_VALUE:-Europe/Paris}
 
-# MACHINES_LABEL=()
-# MACHINES_HOST=()
-# MACHINES_IP=()
+read -rp "Domaine utilisé par les URL de la stack (ex: lab.example.com, home.arpa) [home.arpa] : " DOMAIN
+DOMAIN=${DOMAIN:-home.arpa}
 
-# for ((i=1; i<=NB_MACHINES; i++)); do
-#   read -rp "Rôle ou label de la machine #$i (ex: Serveur principal, Passerelle, Hub) : " LABEL
-#   MACHINES_LABEL+=("$LABEL")
-#   read -rp "Nom d'hôte pour $LABEL (ex: host1, gw, media) : " HOST
-#   MACHINES_HOST+=("$HOST")
-#   read -rp "Adresse IP pour $HOST.$DOMAIN (ex: 192.168.10.$((10+i))) : " IP
-#   MACHINES_IP+=("$IP")
-#   # Détection serveur principal (premier label contenant 'serveur' ou 'principal')
-#   if [[ -z "$SERVER_IP" && "$LABEL" =~ [Ss]erveur ]]; then
-#     SERVER_IP=$IP
-#   fi
-#   echo "  $HOST.$DOMAIN → $IP ($LABEL)"
-# done
+while true; do
+  read -rp "IP LAN du serveur qui héberge la stack [192.168.10.10] : " SERVER_IP
+  SERVER_IP=${SERVER_IP:-192.168.10.10}
+  is_valid_ip "${SERVER_IP}" && break
+  echo -e "${RED}Adresse IP invalide.${NC}"
+done
 
-# # Exporte les tableaux pour qu'ils soient utilisables dans install.sh
-# declare -p MACHINES_HOST MACHINES_IP > config/adguardhome/conf/lab-machines.env
+DEFAULT_CIDR="$(awk -F. '{print $1"."$2"."$3".0/24"}' <<<"${SERVER_IP}")"
+read -rp "Réseau LAN autorisé à utiliser le proxy Squid [${DEFAULT_CIDR}] : " LAN_CIDR
+LAN_CIDR=${LAN_CIDR:-${DEFAULT_CIDR}}
 
-# # Si pas de serveur principal détecté, prendre le premier IP
-# if [[ -z "$SERVER_IP" ]]; then
-#   SERVER_IP=${MACHINES_IP[0]}
-# fi
+while true; do
+  read -rp "Port de l'interface web AdGuard Home après installation [8081] : " ADGUARD_PORT
+  ADGUARD_PORT=${ADGUARD_PORT:-8081}
+  if [[ ! "${ADGUARD_PORT}" =~ ^[0-9]+$ ]] || (( ADGUARD_PORT < 1 || ADGUARD_PORT > 65535 )); then
+    echo -e "${RED}Port invalide.${NC}"
+  elif is_reserved_port "${ADGUARD_PORT}"; then
+    echo -e "${RED}Le port ${ADGUARD_PORT} est déjà utilisé par la stack (${RESERVED_PORTS[*]}).${NC}"
+  else
+    break
+  fi
+done
 
-read -rp "Port d'administration AdGuard Home après installation [8080] : " ADGUARD_PORT
-ADGUARD_PORT=${ADGUARD_PORT:-8080}
+read -rp "Port du proxy Squid sur l'hôte [3128] : " SQUID_PORT
+SQUID_PORT=${SQUID_PORT:-3128}
 
-# echo "# ============================================================" > .env
-# echo "# Lab Example – Variables d'environnement" >> .env
-# echo "# Généré automatiquement le $(date)" >> .env
-# echo "# ============================================================" >> .env
-# echo "" >> .env
+if [[ -f "${ENV_FILE}" ]]; then
+  cp "${ENV_FILE}" "${ENV_FILE}.bak"
+  echo -e "${YELLOW}.env existant sauvegardé dans .env.bak${NC}"
+fi
 
-# echo "TZ=$TZ" >> .env
-# echo "SERVER_IP=$SERVER_IP" >> .env
-# echo "DOMAIN=$DOMAIN" >> .env
-echo "DOMAIN=$DOMAIN" >> .env
-echo "ADGUARD_PORT=$ADGUARD_PORT" >> .env
-
-
-echo "DNS_ENGINE=$DNS_ENGINE" >> .env
-
-# --- Préparation des dossiers AdGuard Home (statique) ---
-mkdir -p config/adguardhome/work config/adguardhome/conf
-echo "Ce dossier contiendra les fichiers de configuration et de travail d'AdGuard Home.\nLes fichiers seront générés automatiquement par AdGuard Home au premier lancement.\nVous pouvez y placer vos propres fichiers de config si besoin." > config/adguardhome/README.txt
-
-# Génération dynamique de config/squid/squid.conf
-cat > config/squid/squid.conf <<EOF
+cat > "${ENV_FILE}" <<EOF
 # ============================================================
-# Squid – Configuration proxy HTTP/HTTPS
-# Lab     : $DOMAIN
-# Hôte    : $SERVER_IP.$DOMAIN – $SERVER_IP
-# Réseau  : $(echo $SERVER_IP | awk -F. '{print $1 "." $2 "." $3 ".0/24"}')
+# GreyWizard-Filter – Variables d'environnement
+# Généré par scripts/generate-env.sh le $(date '+%Y-%m-%d %H:%M')
 # ============================================================
 
-http_port ${SQUID_PORT:-3128}
+# ── Général ──────────────────────────────────────────────────
+TZ=${TZ_VALUE}
+DOMAIN=${DOMAIN}
+SERVER_IP=${SERVER_IP}
+LAN_CIDR=${LAN_CIDR}
 
-cache_dir ufs /var/spool/squid 2048 16 256
-cache_mem 256 MB
-maximum_object_size_in_memory 512 KB
-maximum_object_size 50 MB
-connect_timeout 30 seconds
-read_timeout    300 seconds
-request_timeout 60 seconds
+# ── AdGuard Home ─────────────────────────────────────────────
+ADGUARD_PORT=${ADGUARD_PORT}
 
-# ACL – Listes de contrôle d'accès
-acl localnet src $(echo $SERVER_IP | awk -F. '{print $1 "." $2 "." $3 ".0/24"}')
+# ── Squid ────────────────────────────────────────────────────
+SQUID_PORT=${SQUID_PORT}
+
+# ── Traefik / Let's Encrypt (DNS-01 Cloudflare, optionnel) ───
+# Nécessite un domaine public. Ne jamais commiter un vrai token.
+# L'adresse email ACME se règle dans config/traefik/traefik.yml.
+CF_DNS_API_TOKEN=replace_with_your_cloudflare_api_token
 EOF
+chmod 600 "${ENV_FILE}"
+# Lancé via sudo (par install.sh) : rendre le .env à l'utilisateur, pour que
+# deploy.sh et test-stack.sh puissent le lire sans sudo
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  chown "${SUDO_USER}:" "${ENV_FILE}"
+fi
 
-
-echo -e "${GREEN}Fichier .env et config AdGuard Home générés avec succès !${NC}"
-cat .env
-
-# echo -e "\n${YELLOW}Prochaines étapes recommandées :${NC}"
-# echo "1) (Optionnel, si Traefik activé) Générer un hash bcrypt pour l'authentification Traefik :"
-# echo "   echo \\$(htpasswd -nB admin) | sed -e 's/\\$/\\$\\$/g'"
-# echo "2) Copier ce hash dans config/traefik/dynamic/middlewares.yml à la place du placeholder."
-# echo "3) Lancer l'installation de la stack : sudo ./install.sh"
-# echo "4) Pour plus d'infos, consultez le README.md."
-echo -e "\n${RED}IMPORTANT : Le mot de passe admin par défaut d'AdGuard Home est 'admin'. Changez-le impérativement via l'interface web après la première connexion !${NC}"
+echo ""
+echo -e "${GREEN}Fichier .env généré :${NC}"
+grep -v '^#' "${ENV_FILE}" | grep -v '^$'
+echo ""
+echo -e "${YELLOW}Prochaines étapes :${NC}"
+echo "  1. (Traefik) htpasswd -nB admin  → coller la ligne dans config/traefik/dynamic/middlewares.yml"
+echo "  2. sudo ./install.sh"
+echo "  3. Terminez l'assistant AdGuard Home sur http://${SERVER_IP}:3000 (identifiant et mot de passe"
+echo "     administrateur choisis à cette étape), puis relancez sudo ./install.sh"

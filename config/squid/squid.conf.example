@@ -1,10 +1,14 @@
 
-# Squid – Configuration proxy HTTP/HTTPS
+# Squid – Configuration proxy HTTP/HTTPS (MODÈLE)
+#
+# Ne modifiez pas ce fichier : install.sh génère config/squid/squid.conf
+# en remplaçant YOUR_LAN_CIDR, YOUR_SERVER_IP et YOUR_DNS_IP par les
+# valeurs du .env (LAN_CIDR, SERVER_IP). Modifiez ensuite squid.conf.
 #
 # Réseau LAN    : YOUR_LAN_CIDR    (ex: 192.168.10.0/24)
 # Réseau Docker : 172.16.0.0/12    (sous-réseaux bridge Docker – ne pas modifier)
 # Hôte          : YOUR_SERVER_IP   (ex: 192.168.10.10)
-# DNS           : YOUR_DNS_IP      (ex: IP du conteneur AdGuard Home)
+# DNS           : YOUR_DNS_IP      (SERVER_IP : AdGuard Home publie le port 53 sur l'hôte)
 #=============================================
 
 # Port d'écoute du proxy

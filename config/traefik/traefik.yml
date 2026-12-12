@@ -1,16 +1,15 @@
 # ============================================================
 # Traefik – Configuration statique
-# Lab     : Exemple lab
-# Hôte    : host1.lab.local – 192.168.10.10
-# Domaine : *.lab.local (DNS interne uniquement)
+# GreyWizard-Filter
 #
-# Note TLS : Le domaine .lab.local étant privé, Let's Encrypt
-# n'est pas utilisé. Traefik génère des certificats auto-signés.
-# Pour un CA local de confiance, utilisez mkcert :
-#   mkcert -install && mkcert "*.lab.local"
-# puis référencez les fichiers dans config/traefik/dynamic/tls.yml.
-# En mode domaine interne, retirez aussi les labels
-# `traefik.http.routers.*.tls.certresolver=letsencrypt` du docker-compose.
+# Deux modes TLS :
+# - Domaine public (ex : lab.example.com) : Let's Encrypt en DNS-01
+#   Cloudflare (resolver « letsencrypt » ci-dessous, token dans .env).
+# - Domaine interne (ex : home.arpa) : Let's Encrypt est impossible.
+#   Générez un certificat local (scripts/generate-traefik-cert.sh ou
+#   mkcert) dans traefik_certs/, activez-le dans
+#   config/traefik/dynamic/tls.yml et retirez les labels
+#   `traefik.http.routers.*.tls.certresolver=letsencrypt` du docker-compose.
 #
 # Documentation : https://doc.traefik.io/traefik/
 # ============================================================
@@ -32,7 +31,7 @@ entryPoints:
           scheme: https
           permanent: true
 
-  # HTTPS – TLS auto-signé (pas de certResolver pour domaine privé)
+  # HTTPS – certificat Let's Encrypt ou local selon le mode TLS
   websecure:
     address: ":443"
 

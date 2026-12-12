@@ -81,10 +81,12 @@ if [[ "$CREATE_USER" =~ ^[Yy]$ ]]; then
   log_info "Ou, en méthode manuelle :"
   echo "  cat ~/.ssh/id_ed25519.pub | ssh $SSH_USER@<IP_SERVEUR> 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'"
   # Demande si l'utilisateur doit avoir les droits sudo
-  read -rp "L'utilisateur $SSH_USER doit-il avoir les droits sudo ? (y/n) : " SUDO_USER
-  if [[ "$SUDO_USER" =~ ^[Yy]$ ]]; then
-    usermod -aG sudo "$SSH_USER"
-    log_success "$SSH_USER ajouté au groupe sudo."
+  read -rp "L'utilisateur $SSH_USER doit-il avoir les droits sudo ? (y/n) : " GRANT_SUDO
+  if [[ "$GRANT_SUDO" =~ ^[Yy]$ ]]; then
+    # Debian/Ubuntu : groupe « sudo » ; Fedora/RHEL/Arch : groupe « wheel »
+    if getent group sudo >/dev/null; then ADMIN_GROUP=sudo; else ADMIN_GROUP=wheel; fi
+    usermod -aG "$ADMIN_GROUP" "$SSH_USER"
+    log_success "$SSH_USER ajouté au groupe $ADMIN_GROUP."
   else
     log_info "$SSH_USER n'aura pas les droits sudo."
   fi
@@ -126,7 +128,9 @@ if [[ "$INSTALL_F2B" =~ ^[Yy]$ ]]; then
   # Configuration basique pour SSH
   F2B_JAIL="/etc/fail2ban/jail.local"
   if [[ ! -f "$F2B_JAIL" ]]; then
-    echo -e "[sshd]\nenabled = true\nport = ssh\nlogpath = /var/log/auth.log\nmaxretry = 5\nbantime = 1h\n" > "$F2B_JAIL"
+    # backend systemd : fonctionne aussi sans /var/log/auth.log (Debian 12+, RHEL)
+    printf '[sshd]\nenabled = true\nport = %s\nbackend = systemd\nmaxretry = 5\nbantime = 1h\n' \
+      "${SSH_PORT:-ssh}" > "$F2B_JAIL"
   fi
   # Configuration personnalisée fail2ban
   if [[ -f "$F2B_JAIL" ]]; then
@@ -175,7 +179,7 @@ log_info "\n===== RAPPORT FINAL DE CONFIGURATION SSH ====="
 log_info "Port SSH : $(grep ^Port /etc/ssh/sshd_config | awk '{print $2}' || echo 22)"
 if [[ -n "${SSH_USER:-}" ]]; then
   log_info "Utilisateur créé : $SSH_USER"
-  if id -nG "$SSH_USER" | grep -qw sudo; then
+  if id -nG "$SSH_USER" | grep -qwE "sudo|wheel"; then
     log_info "Droits sudo : OUI"
   else
     log_info "Droits sudo : NON"

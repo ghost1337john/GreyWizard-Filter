@@ -1,3 +1,18 @@
-# Empty TLS configuration file
-# Let's Encrypt certificates are managed by ACME in traefik.yml
+# ============================================================
+# Traefik – Certificat local (configuration dynamique)
+#
+# Domaine public + Let's Encrypt : laissez ce fichier tel quel.
+#
+# Domaine interne : générez un certificat dans traefik_certs/
+#   ./scripts/generate-traefik-cert.sh   (crée local.crt et local.key)
+# puis décommentez le bloc ci-dessous. traefik_certs/ est monté
+# dans le conteneur sur /certs.
+# Avec mkcert, adaptez certFile et keyFile aux noms des fichiers créés.
+# ============================================================
 
+# tls:
+#   stores:
+#     default:
+#       defaultCertificate:
+#         certFile: /certs/local.crt
+#         keyFile: /certs/local.key

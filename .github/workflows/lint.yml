@@ -1,0 +1,32 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntaxe bash
+        run: for f in install.sh uninstall.sh scripts/*.sh; do bash -n "$f"; done
+
+      - name: ShellCheck
+        run: shellcheck -S warning install.sh uninstall.sh scripts/*.sh
+
+      - name: yamllint
+        run: |
+          pip install --quiet yamllint
+          shopt -s globstar
+          yamllint -d relaxed docker-compose.yml config/**/*.yml config/adguardhome/conf/AdGuardHome.yaml.example .github/workflows/*.yml
+
+      - name: docker compose config
+        run: |
+          cp .env.example .env
+          docker compose config -q

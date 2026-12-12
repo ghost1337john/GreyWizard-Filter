@@ -1,5 +1,9 @@
 # Local environment and secrets
 .env
+.env.bak
+
+# Generated from config/squid/squid.conf.example by install.sh
+config/squid/squid.conf
 
 # Generated TLS material
 traefik_certs/*

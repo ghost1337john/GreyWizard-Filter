@@ -1,19 +1,57 @@
+# ============================================================
+# AdGuard Home – extrait de configuration (RÉFÉRENCE)
+#
+# Ne copiez pas ce fichier en AdGuardHome.yaml : AdGuard Home crée
+# son fichier complet lors de l'assistant web (http://SERVER_IP:3000).
+# Utilisez cet extrait pour vérifier ou ajuster les sections
+# correspondantes du fichier généré (ou faites-le dans l'interface web).
+#
+# Documentation : https://github.com/AdguardTeam/AdGuardHome/wiki/Configuration
+# ============================================================
 
-# Configuration version : v1.0
-# Exemple de configuration AdGuard Home
-# Copiez ce fichier en AdGuardHome.yaml pour personnaliser la config
-# Voir la documentation officielle : https://github.com/AdguardTeam/AdGuardHome/wiki/Configuration
+http:
+  # Port appliqué automatiquement par install.sh (variable ADGUARD_PORT du .env)
+  address: 0.0.0.0:8081
 
-bind_host: 0.0.0.0
-bind_port: 3000
-
-# --- Authentification administrateur ---
 users:
+  # Défini pendant l'assistant web. Le mot de passe est un hash bcrypt,
+  # jamais en clair. Ne commitez jamais de vraie valeur.
   - name: replace_with_admin_username
-    password: replace_with_admin_password
-# IMPORTANT : ne commitez pas de vrai mot de passe dans ce fichier d'exemple.
-# Définissez le compte admin lors du premier lancement ou remplacez ces placeholders
-# uniquement dans votre environnement de déploiement.
-# (Menu Paramètres → Général → Utilisateurs)
+    password: replace_with_bcrypt_hash
 
-# ... autres options à compléter selon vos besoins ...
+dns:
+  bind_hosts:
+    - 0.0.0.0
+  port: 53
+
+  # Serveur amont : Unbound sur le VPS, via le tunnel WireGuard
+  # (voir docs/QUAD9-VIA-VPS.md). Sans tunnel, mettez par exemple
+  # tls://protective.joindns4.eu.
+  upstream_dns:
+    - 10.200.0.1
+
+  # Repli utilisé seulement si le serveur amont ne répond plus
+  fallback_dns:
+    - tls://protective.joindns4.eu
+
+  # Serveurs utilisés pour résoudre les noms des serveurs amont/repli
+  bootstrap_dns:
+    - 185.228.168.9
+    - 185.228.169.9
+
+  # Tous les appareils d'un Wi-Fi en NAT arrivent sous une seule IP :
+  # relevez la limite (voir docs/WIFI-DMZ-OPNSENSE.md)
+  ratelimit: 200
+
+  # Laissez vide : une liste incomplète fait ignorer des clients sans trace
+  allowed_clients: []
+
+filtering:
+  # Entrées DNS locales des machines du lab (à adapter)
+  rewrites:
+    - domain: host1.home.arpa
+      answer: 192.168.10.10
+    - domain: gw.home.arpa
+      answer: 192.168.10.1
+    - domain: media.home.arpa
+      answer: 192.168.10.20

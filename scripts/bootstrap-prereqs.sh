@@ -25,7 +25,6 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SUDO_USER_NAME="${SUDO_USER:-${USER:-}}"
 
 log_info()    { echo -e "${BLUE}[INFO]${NC}  $*"; }

@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 # ============================================================
 # Script de désinstallation
-# Hôte : host1.lab.local (192.168.10.10)
+# GreyWizard-Filter
 #
 # Usage : sudo ./uninstall.sh [--purge]
 #
-# --purge : supprime aussi les volumes Docker (données Pi-hole,
-#           cache Squid, certificats Traefik). IRRÉVERSIBLE.
+# --purge : supprime aussi les volumes Docker (cache Squid).
+#           Les dossiers config/ et traefik_certs/ sont conservés. Opération IRRÉVERSIBLE.
 # ============================================================
 
 set -euo pipefail
 
-RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
@@ -57,7 +56,7 @@ main() {
   log_info "Nettoyage des images orphelines..."
   docker image prune -f
 
-  log_success "Stack lab.local désinstallée."
+  log_success "Stack désinstallée."
 }
 
 main "$@"
