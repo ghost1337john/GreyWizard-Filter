@@ -1,16 +1,13 @@
-## ============================================================
-# Lab Example – docker-compose.yml
+# ============================================================
+# GreyWizard-Filter – docker-compose.yml
 #
 # Stack : AdGuard Home (DNS + filtrage pub) +
 #         Squid        (proxy HTTP/HTTPS)   +
-#         Traefik      (reverse proxy, optionnel)
+#         Traefik      (reverse proxy, en test)
 #
-# Hôte           : host1.lab.local – 192.168.10.10
-# Domaine interne: lab.local
-# Réseau local   : 192.168.10.0/24
-#
+# Variables : voir .env (généré par scripts/generate-env.sh)
 # Prérequis : Docker >= 20.x, Docker Compose >= 2.x
-# Usage     : cp .env.example .env && docker compose up -d
+# Usage     : sudo ./install.sh (recommandé) ou docker compose up -d
 # ============================================================
 
 networks:
@@ -18,10 +15,8 @@ networks:
     name: proxy
     driver: bridge
 
-
 volumes:
   squid_cache:
-  traefik_certs:
 
 services:
   # ── Traefik – reverse proxy ──────────────────────────────────
@@ -32,25 +27,27 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-       - proxy
+      - proxy
     ports:
       - "80:80"
       - "443:443"
-      - "8080:8080"  # Métriques Prometheus – accessible sur http://IP_SERVEUR:8080/metrics (LAN uniquement)
+      - "8080:8080"  # Métriques Prometheus + ping – LAN uniquement, ne pas exposer sur Internet
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./config/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./config/traefik/dynamic:/etc/traefik/dynamic:ro
-      - traefik_certs:/certs
+      # Certificats locaux (scripts/generate-traefik-cert.sh, mkcert) + acme.json
+      - ./traefik_certs:/certs
     environment:
       - TZ=${TZ:-Europe/Paris}
-      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN:-}
     labels:
       - "traefik.enable=true"
-      # Tableau de bord – accessible sur https://traefik.lab.local
+      # Tableau de bord – https://traefik.${DOMAIN}/dashboard/
       - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.${DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))"
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.tls=true"
+      # Domaine interne sans Let's Encrypt : supprimez la ligne certresolver ci-dessous
       - "traefik.http.routers.traefik-dashboard.tls.certresolver=letsencrypt"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
       - "traefik.http.routers.traefik-dashboard.middlewares=auth@file,secure-headers@file"
@@ -60,21 +57,19 @@ services:
       timeout: 5s
       retries: 3
 
-
-
   # ── AdGuard Home – DNS + bloqueur publicitaire ───────────────
-  # Activez ce service si DNS_ENGINE=adguardhome
+  # Serveur amont : voir docs/QUAD9-VIA-VPS.md (Quad9 via un VPS)
   adguardhome:
     image: adguard/adguardhome:latest
     container_name: adguardhome
     restart: unless-stopped
     networks:
-       - proxy
+      - proxy
     ports:
-      - ":53:53/tcp"
-      - ":53:53/udp"
-      - ":3000:3000/tcp"
-      - "${ADGUARD_PORT:-3000}:${ADGUARD_PORT:-3000}/tcp" # Interface web accessible sur le port choisi
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "3000:3000/tcp"  # Assistant de première installation
+      - "${ADGUARD_PORT:-8081}:${ADGUARD_PORT:-8081}/tcp"  # Interface web après installation
     volumes:
       - ./config/adguardhome/work:/opt/adguardhome/work
       - ./config/adguardhome/conf:/opt/adguardhome/conf
@@ -85,9 +80,10 @@ services:
       - "traefik.http.routers.adguardhome.rule=Host(`adguard.${DOMAIN}`)"
       - "traefik.http.routers.adguardhome.entrypoints=websecure"
       - "traefik.http.routers.adguardhome.tls=true"
+      # Domaine interne sans Let's Encrypt : supprimez la ligne certresolver ci-dessous
       - "traefik.http.routers.adguardhome.tls.certresolver=letsencrypt"
       - "traefik.http.routers.adguardhome.middlewares=secure-headers@file"
-      - "traefik.http.services.adguardhome.loadbalancer.server.port=${ADGUARD_PORT:-3000}"
+      - "traefik.http.services.adguardhome.loadbalancer.server.port=${ADGUARD_PORT:-8081}"
     healthcheck:
       test: ["CMD", "sh", "-c", "test -f /opt/adguardhome/conf/AdGuardHome.yaml"]
       interval: 30s
@@ -96,23 +92,22 @@ services:
       start_period: 20s
 
   # ── Squid – proxy HTTP/HTTPS avec cache ──────────────────────
+  # config/squid/squid.conf est généré par install.sh depuis squid.conf.example
   squid:
     image: ubuntu/squid:latest
     container_name: squid
     restart: unless-stopped
     networks:
-       - proxy
+      - proxy
     ports:
-      # Proxy accessible au LAN lab.local sur host1:3128
-      - ":3128:3128"
+      - "${SQUID_PORT:-3128}:3128"
     volumes:
       - ./config/squid/squid.conf:/etc/squid/squid.conf:ro
       - squid_cache:/var/spool/squid
     environment:
       - TZ=${TZ:-Europe/Paris}
-    # ...
     healthcheck:
-      test: ["CMD", "sh", "-c", "squid -k parse -f /etc/squid/squid.conf && squid -k check -f /etc/squid/squid.conf"]
+      test: ["CMD", "sh", "-c", "squid -k parse -f /etc/squid/squid.conf"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================
-# Script de déploiement complet
-# Hôte : host1.lab.local (192.168.10.10)
+# GreyWizard-Filter – Déploiement avec vérifications
 #
 # Usage : ./scripts/deploy.sh [--check]
 #
 # --check : mode dry-run, vérifie la configuration sans déployer.
 #
 # Ce script :
-#   1. Vérifie la syntaxe des configs (Traefik, Squid, Pi-hole)
-#   2. Contrôle la cohérence du .env
-#   3. Déploie ou redémarre seulement les services modifiés
-#   4. Effectue des tests de santé post-déploiement
+#   1. Vérifie .env, docker-compose.yml et squid.conf
+#   2. Déploie ou redémarre les services modifiés
+#   3. Effectue des tests de santé post-déploiement
 # ============================================================
 
 set -euo pipefail
@@ -47,24 +45,29 @@ fi
 
 # ── Vérifications pre-deploy ─────────────────────────────────
 preflight_checks() {
-  log_info "Vérifications pre-déploiement..."
+  log_info "Vérifications pré-déploiement..."
 
-  # .env présent
   if [[ ! -f "${SCRIPT_DIR}/.env" ]]; then
-    log_error ".env introuvable. Exécutez d'abord : cp .env.example .env"
+    log_error ".env introuvable. Exécutez d'abord : ./scripts/generate-env.sh"
     exit 1
   fi
   log_success ".env présent"
 
+  set -a
+  # shellcheck disable=SC1091
+  . "${SCRIPT_DIR}/.env"
+  set +a
 
-
-  # Hash basicAuth placeholder
-  if grep -q 'placeholder_replace_with_real_hash' \
+  if grep -q 'replace_with_bcrypt_hash' \
       "${SCRIPT_DIR}/config/traefik/dynamic/middlewares.yml"; then
     log_warn "Le hash basicAuth Traefik est toujours un placeholder."
   fi
 
-  # Validation docker-compose.yml
+  if [[ ! -f "${SCRIPT_DIR}/config/squid/squid.conf" ]]; then
+    log_error "config/squid/squid.conf absent. Lancez d'abord : sudo ./install.sh"
+    exit 1
+  fi
+
   log_check "Validation docker-compose.yml..."
   if ${COMPOSE_CMD} -f "${SCRIPT_DIR}/docker-compose.yml" config -q; then
     log_success "docker-compose.yml valide"
@@ -73,7 +76,6 @@ preflight_checks() {
     exit 1
   fi
 
-  # Vérification syntaxe Squid (si squid disponible)
   if command -v squid &>/dev/null; then
     log_check "Validation squid.conf..."
     squid -k parse -f "${SCRIPT_DIR}/config/squid/squid.conf" 2>&1 | head -5
@@ -89,8 +91,7 @@ deploy() {
     return
   fi
 
-  log_info "Déploiement de la stack lab.local..."
-  cd "${SCRIPT_DIR}"
+  log_info "Déploiement de la stack..."
   ${COMPOSE_CMD} up -d --remove-orphans
   log_success "Stack déployée."
 }
@@ -104,19 +105,20 @@ health_checks() {
 
   local all_ok=true
 
-  # Traefik healthcheck
-  if curl -sf http://127.0.0.1:80/ping >/dev/null 2>&1; then
+  # Traefik : le ping est exposé sur l'entrypoint interne :8080
+  if curl -sf http://127.0.0.1:8080/ping >/dev/null 2>&1; then
     log_success "Traefik : OK"
   else
     log_warn "Traefik : ne répond pas encore (normal au premier démarrage)"
     all_ok=false
   fi
 
-
-    if dig +short host1.lab.local @127.0.0.1 | grep -q '192.168.10.10'; then
-      log_success "DNS lab.local : résolution host1.lab.local → OK"
+  # AdGuard Home : résolution d'un nom public via le DNS local
+  if command -v dig &>/dev/null; then
+    if [[ -n "$(dig +short +time=3 +tries=1 example.com @127.0.0.1 2>/dev/null)" ]]; then
+      log_success "DNS AdGuard Home : résolution OK"
     else
-      log_warn "DNS lab.local : résolution host1.lab.local échouée"
+      log_warn "DNS AdGuard Home : pas de réponse sur 127.0.0.1:53"
       all_ok=false
     fi
   fi
@@ -125,7 +127,7 @@ health_checks() {
   if [[ "${all_ok}" == true ]]; then
     log_success "Tous les services sont opérationnels."
   else
-    log_warn "Certains services ne sont pas encore prêts — relancez dans quelques secondes."
+    log_warn "Certains services ne sont pas encore prêts — relancez ./scripts/test-stack.sh dans quelques secondes."
   fi
 
   echo ""

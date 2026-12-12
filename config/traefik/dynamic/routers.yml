@@ -1,11 +1,14 @@
 # ============================================================
 # Traefik – Routes statiques (configuration dynamique)
-# Lab     : Exemple lab
-# Hôte    : host1.lab.local – 192.168.10.10
+# GreyWizard-Filter
 #
 # Ces routes complètent celles définies par les labels Docker.
 # Elles permettent de router des services qui ne tournent pas
-# dans des conteneurs (ex : media.lab.local).
+# dans des conteneurs (ex : media.<votre-domaine>).
+#
+# Attention : Traefik ne remplace PAS les variables ${...} dans ces
+# fichiers. Écrivez votre domaine et vos IP en clair, par exemple
+# Host(`media.home.arpa`) et http://192.168.10.20:32400.
 # ============================================================
 
 http:

@@ -20,7 +20,7 @@ DOMAINS=("localhost")
 
 # Ajouter le domaine du .env si présent
 if [ -n "${DOMAIN:-}" ]; then
-  DOMAINS+=("traefik.$DOMAIN")
+  DOMAINS+=("traefik.$DOMAIN" "adguard.$DOMAIN")
 fi
 
 # Ajouter les arguments passés en ligne de commande
