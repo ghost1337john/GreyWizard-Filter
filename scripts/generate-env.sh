@@ -99,6 +99,11 @@ SQUID_PORT=${SQUID_PORT}
 CF_DNS_API_TOKEN=replace_with_your_cloudflare_api_token
 EOF
 chmod 600 "${ENV_FILE}"
+# Lancé via sudo (par install.sh) : rendre le .env à l'utilisateur, pour que
+# deploy.sh et test-stack.sh puissent le lire sans sudo
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  chown "${SUDO_USER}:" "${ENV_FILE}"
+fi
 
 echo ""
 echo -e "${GREEN}Fichier .env généré :${NC}"
